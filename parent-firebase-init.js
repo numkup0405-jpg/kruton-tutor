@@ -10,8 +10,6 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
-// สคริปต์อื่นๆ ทั้งหมดถูกโหลดมาก่อนไฟล์นี้แล้ว (ดู parent.html) จึงเรียกใช้ฟังก์ชันเหล่านี้ได้ทันที
-initBannerListener();
-initStudentsListener();
-initPromoListener();
-initNotificationListener();
+// สคริปต์อื่นๆ ทั้งหมดถูกโหลดมาก่อนไฟล์นี้แล้ว (ดู parent.html)
+// ไม่ดึงข้อมูลใดๆ จนกว่าผู้ปกครองจะกรอกรหัสเข้าถึง (ดู parent-auth.js)
+initParentAuth();

@@ -107,31 +107,60 @@ function renderBell() {
 }
 
 // แจ้งเตือนจุดแดงเมื่อติวเตอร์ส่งข้อความใหม่ที่ผู้ปกครองยังไม่ได้อ่าน
-// (เรียกจาก parent-firebase-init.js หลังจาก Firebase พร้อมใช้งานแล้วเท่านั้น)
-function initNotificationListener() {
-  db.collection('comments').where('sender_role', '==', 'tutor').where('readByParent', '==', false).onSnapshot(snapshot => {
-    parentNotifications = {};
-    unreadByStudent = {};
-    snapshot.docs.forEach(doc => {
-      const data = doc.data();
-      const sid = data.student_id;
-      parentNotifications[sid] = true;
-      const secs = data.createdAt?.seconds || 0;
-      const u = unreadByStudent[sid] || (unreadByStudent[sid] = { count: 0, message: '', seconds: -1 });
-      u.count++;
-      if (secs >= u.seconds) { u.seconds = secs; u.message = data.message || ''; }   // เก็บข้อความล่าสุดไว้โชว์
+// ดึงเฉพาะข้อความของนักเรียนที่ผู้ปกครองคนนี้เข้าถึงได้ (ตามรหัสที่กรอก) เท่านั้น
+let unsubNotif = null;
+let notifKey = '';
+function refreshNotificationListener() {
+  const ids = allStudents.map(s => s.id).sort().slice(0, 30);   // Firestore 'in' รับได้สูงสุด 30 ค่า
+  const key = ids.join(',');
+  if (key === notifKey) return;
+  notifKey = key;
+  if (unsubNotif) { unsubNotif(); unsubNotif = null; }
+  parentNotifications = {};
+  unreadByStudent = {};
+  if (ids.length === 0) { renderCourseCards(currentFilterGrade); renderBell(); return; }
+  unsubNotif = db.collection('comments')
+    .where('student_id', 'in', ids)
+    .where('sender_role', '==', 'tutor')
+    .where('readByParent', '==', false)
+    .onSnapshot(snapshot => {
+      parentNotifications = {};
+      unreadByStudent = {};
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        const sid = data.student_id;
+        parentNotifications[sid] = true;
+        const secs = data.createdAt?.seconds || 0;
+        const u = unreadByStudent[sid] || (unreadByStudent[sid] = { count: 0, message: '', seconds: -1 });
+        u.count++;
+        if (secs >= u.seconds) { u.seconds = secs; u.message = data.message || ''; }   // เก็บข้อความล่าสุดไว้โชว์
+      });
+      renderCourseCards(currentFilterGrade);
+      renderBell();
     });
-    renderCourseCards(currentFilterGrade);
-    renderBell();
+}
+
+// ดึงเฉพาะนักเรียนที่รหัสเข้าถึงตรงกับรหัสที่ผู้ปกครองกรอก (codes = อาร์เรย์สตริง 6 หลัก)
+let unsubStudents = null;
+function initStudentsListener(codes) {
+  if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+  if (!codes || codes.length === 0) { allStudents = []; refreshNotificationListener(); renderCourseCards(currentFilterGrade); renderHistoryTable(); renderBell(); return; }
+  unsubStudents = db.collection('students').where('parent_access_code', 'in', codes.slice(0, 30)).onSnapshot(snapshot => {
+    allStudents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    allStudents.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));   // เพิ่มล่าสุดก่อน
+    refreshNotificationListener();
+    renderCourseCards(currentFilterGrade); renderHistoryTable(); renderBell();
+    if (typeof onParentStudentsLoaded === 'function') onParentStudentsLoaded(allStudents);
   });
 }
 
-function initStudentsListener() {
-  db.collection('students').onSnapshot(snapshot => {
-    allStudents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-    allStudents.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));   // เพิ่มล่าสุดก่อน
-    renderCourseCards(currentFilterGrade); renderHistoryTable(); renderBell();
-  });
+// ล้างข้อมูลทั้งหมดบนหน้าจอเมื่อออกจากระบบ
+function resetStudentsState() {
+  if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+  if (unsubNotif) { unsubNotif(); unsubNotif = null; }
+  notifKey = '';
+  allStudents = []; parentNotifications = {}; unreadByStudent = {}; currentStudentId = null;
+  renderCourseCards('ทั้งหมด'); renderHistoryTable(); renderBell();
 }
 
 function filterByGrade(grade) {
