@@ -8,20 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="parent-style.css">
 </head>
-<body class="locked">
-
-  <div id="loginGate" class="login-gate">
-    <div class="login-card">
-      <img src="logo.png" alt="Logo" class="login-logo" onerror="this.style.display='none'">
-      <h2>Kruton Tutor</h2>
-      <p class="login-sub" id="loginSub">สำหรับผู้ปกครอง กรอกรหัสเข้าถึง 6 หลักที่ได้รับจากคุณครู</p>
-      <input type="text" id="accessCodeInput" class="login-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="● ● ● ● ● ●" oninput="this.value = this.value.replace(/\D/g, '')" onkeypress="if(event.key==='Enter') submitAccessCode()">
-      <div id="loginError" class="login-error"></div>
-      <button class="btn btn-primary login-btn" id="loginBtn" onclick="submitAccessCode()">เข้าสู่ระบบ</button>
-      <button class="btn btn-outline login-btn" id="loginCancelBtn" style="display:none;" onclick="hideLoginGate()">ยกเลิก</button>
-    </div>
-  </div>
-
+<body>
 
   <button class="floating-menu-btn" onclick="toggleSidebar()" title="เปิด/ปิดเมนู">☰</button>
 
@@ -60,13 +47,7 @@
         <div class="submenu-item" onclick="filterByGrade('ม.6')">ระดับชั้น ม.6</div>
       </div>
     </div>
-    <div class="sidebar-bottom">
-      <div class="sidebar-account">
-        <button onclick="showLoginGate(true)">➕ เพิ่มรหัสนักเรียน</button>
-        <button onclick="logoutParent()">🚪 ออกจากระบบ</button>
-      </div>
-      👀 โหมดดูอย่างเดียวสำหรับผู้ปกครอง
-    </div>
+    <div class="sidebar-bottom">👀 โหมดดูอย่างเดียวสำหรับผู้ปกครอง</div>
   </aside>
 
   <main class="main-wrapper" id="mainContent">
@@ -188,7 +169,6 @@
   <script src="parent-students.js"></script>
   <script src="parent-topics.js"></script>
   <script src="parent-chat.js"></script>
-  <script src="parent-auth.js"></script>
   <script src="parent-firebase-init.js"></script>
 
 </body>
