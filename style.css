@@ -197,3 +197,18 @@ body { background: var(--bg-color); color: var(--text); display: flex; min-heigh
 .note-box-content { padding: 10px 12px; font-size: 0.85rem; color: #334155; white-space: pre-wrap; line-height: 1.6; display: none; }
 .note-box-content.open { display: block; }
 .note-date { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 6px; font-weight: 500; }
+
+
+/* ===== แชทแยกรายบทเรียน ===== */
+.sess-chat-wrap { margin-top: 10px; }
+.sess-chat-btn { border: 1px dashed #93c5fd; background: #eff6ff; color: var(--primary); border-radius: 8px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+.sess-chat-btn:hover { background: #dbeafe; }
+.sess-chat { display: none; margin-top: 10px; padding: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; }
+.sess-chat.open { display: block; }
+.sess-chat-box { max-height: 220px; margin-bottom: 10px; }
+.sess-chat-input { display: flex; gap: 8px; }
+.sess-chat-badge { display: inline-block; background: #e2e8f0; color: #475569; border-radius: 999px; font-size: 0.7rem; padding: 1px 8px; margin-left: 4px; font-weight: 600; }
+.sess-chat-badge.unread { background: var(--danger); color: white; }
+.chat-name { font-size: 0.75rem; font-weight: 600; margin-bottom: 2px; }
+.chat-time { font-size: 0.68rem; opacity: 0.65; margin-top: 3px; text-align: right; }
+.chat-date { align-self: center; font-size: 0.72rem; color: var(--text-muted); background: #e2e8f0; border-radius: 999px; padding: 2px 12px; margin: 4px 0; }

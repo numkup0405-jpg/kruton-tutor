@@ -43,3 +43,10 @@ function statusLabel(s) {
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// ===== โหมดผลงาน (ผู้เข้าชมทั่วไป) vs โหมดผู้ปกครอง (กรอกรหัสแล้ว) =====
+function isPortfolioMode() { return document.body.classList.contains('portfolio-mode'); }
+
+// ป้ายวัน/เวลาในแชท
+function chatDayLabel(secs) { return new Date(secs * 1000).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function chatTimeLabel(secs) { return new Date(secs * 1000).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }); }

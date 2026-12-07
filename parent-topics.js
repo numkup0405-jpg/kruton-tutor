@@ -44,16 +44,17 @@ function renderTopicList() {
       return `<div class="session-item">
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
           <b style="font-size:0.92rem;">${s.title}</b><span class="status-pill ${status}">${statusLabel(status)}</span>
-        </div>${noteHtml}${filesHtml}</div>`;
+        </div>${noteHtml}${filesHtml}${isPortfolioMode() ? '' : sessionChatHtml(s)}</div>`;
     }).join('') || '<div class="session-item" style="color:var(--text-muted); font-size:0.85rem;">ยังไม่มีบทเรียนย่อยในหัวข้อนี้</div>';
     return `<div class="topic-folder">
       <div class="topic-folder-header" onclick="toggleTopicExpand('${t.topic_id}')">
         <div style="display:flex; align-items:center; gap:10px;">
           <span style="display:inline-block; transform: rotate(${isOpen ? '90deg' : '0deg'});">▶</span>
-          <b>📁 ${t.title}</b><span class="tag" style="margin:0;">${doneCount}/${sessions.length} บทเรียน</span>
+          <b>📁 ${t.title}</b><span class="tag" style="margin:0;">${doneCount}/${sessions.length} บทเรียน</span>${isPortfolioMode() ? '' : `<span class="sess-chat-badge unread" id="topicBadge-${t.topic_id}" style="display:none;"></span>`}
         </div>
       </div>
       ${isOpen ? `<div>${sessionsHtml}</div>` : ''}
     </div>`;
   }).join('');
+  if (typeof renderAllSessionChats === 'function') renderAllSessionChats();
 }

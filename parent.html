@@ -8,7 +8,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="parent-style.css">
 </head>
-<body>
+<body class="portfolio-mode">
+
+  <div id="loginGate" class="login-gate">
+    <div class="login-card">
+      <img src="logo.png" alt="Logo" class="login-logo" onerror="this.style.display='none'">
+      <h2>Kruton Tutor</h2>
+      <p class="login-sub" id="loginSub">ผู้ปกครองกรอกรหัสเข้าถึง 6 หลักที่ได้รับจากคุณครู เพื่อดูความคืบหน้าและพูดคุยกับคุณครู</p>
+      <input type="text" id="accessCodeInput" class="login-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="● ● ● ● ● ●" oninput="this.value = this.value.replace(/\D/g, '')" onkeypress="if(event.key==='Enter') submitAccessCode()">
+      <div id="loginError" class="login-error"></div>
+      <button class="btn btn-primary login-btn" id="loginBtn" onclick="submitAccessCode()">เข้าสู่ระบบ</button>
+      <button class="btn btn-outline login-btn" id="loginCancelBtn" onclick="hideLoginGate()">ปิด (ดูโหมดผลงานต่อ)</button>
+    </div>
+  </div>
+
 
   <button class="floating-menu-btn" onclick="toggleSidebar()" title="เปิด/ปิดเมนู">☰</button>
 
@@ -47,7 +60,14 @@
         <div class="submenu-item" onclick="filterByGrade('ม.6')">ระดับชั้น ม.6</div>
       </div>
     </div>
-    <div class="sidebar-bottom">👀 โหมดดูอย่างเดียวสำหรับผู้ปกครอง</div>
+    <div class="sidebar-bottom">
+      <div class="sidebar-account">
+        <button class="only-portfolio" onclick="showLoginGate()">🔑 ผู้ปกครองเข้าสู่ระบบ</button>
+        <button class="only-parent" onclick="showLoginGate()">➕ เพิ่มรหัสนักเรียน</button>
+        <button class="only-parent" onclick="logoutParent()">🚪 ออกจากระบบ</button>
+      </div>
+      <span class="only-portfolio">🎨 โหมดผลงาน (ดูอย่างเดียว)</span><span class="only-parent">👀 โหมดดูอย่างเดียวสำหรับผู้ปกครอง</span>
+    </div>
   </aside>
 
   <main class="main-wrapper" id="mainContent">
@@ -57,6 +77,11 @@
         <button class="bell-btn" onclick="toggleBellPanel()" title="ข้อความใหม่จากคุณครู">🔔<span class="bell-badge" id="bellBadge" style="display:none;">0</span></button>
         <div class="bell-panel" id="bellPanel"><div class="bell-head">🔔 ข้อความใหม่จากคุณครู</div><div class="bell-empty">ไม่มีข้อความใหม่ 🎉</div></div>
       </div>
+    </div>
+
+    <div class="portfolio-ribbon">
+      <span>🎨 <b>โหมดผลงาน</b> — ตัวอย่างการสอนและความคืบหน้าของนักเรียน (ซ่อนชื่อจริงและข้อความแชทกับผู้ปกครอง)</span>
+      <button onclick="showLoginGate()">🔑 ผู้ปกครองเข้าสู่ระบบ</button>
     </div>
 
     <div class="banner-container" id="mainBanner">
@@ -134,8 +159,9 @@
         <h3 style="font-size: 1.15rem; font-weight: 600; color: var(--primary); margin-bottom: 20px;">📍 แผนการเรียนรู้ &amp; ความคืบหน้า</h3>
         <div id="topicList"></div>
       </div>
-      <div class="card">
-        <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; color: var(--primary);" id="chatTitleLabel">💬 พูดคุยกับคุณครู</h3>
+      <div class="card chat-card">
+        <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 6px; color: var(--primary);" id="chatTitleLabel">💬 ข้อความทั่วไปถึงคุณครู</h3>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 14px;">อยากคุยเรื่องบทเรียนใดโดยเฉพาะ ให้กด "💬 คุยเรื่องบทนี้" ใต้บทเรียนนั้นในแผนการเรียนด้านบนได้เลย</p>
         <div id="tutorChatBox" class="chat-box"></div>
         <div style="display: flex; gap: 8px;">
           <input type="text" id="tutorMsgInput" class="select-st" placeholder="พิมพ์ข้อความถึงคุณครู..." onkeypress="if(event.key==='Enter') sendParentComment()">
@@ -169,6 +195,7 @@
   <script src="parent-students.js"></script>
   <script src="parent-topics.js"></script>
   <script src="parent-chat.js"></script>
+  <script src="parent-auth.js"></script>
   <script src="parent-firebase-init.js"></script>
 
 </body>

@@ -10,6 +10,13 @@ let sortMode = 'newest';
 let viewMode = 'grid';          // 'grid' = การ์ด, 'list' = รายการ
 try { viewMode = localStorage.getItem('parentCourseViewMode') === 'list' ? 'list' : 'grid'; } catch (e) {}
 
+// บรรทัดชื่อนักเรียน: โหมดผลงานโชว์เฉพาะชื่อเล่น ไม่โชว์ชื่อ-นามสกุลจริง
+function nameLine(st) {
+  return isPortfolioMode()
+    ? `👤 น้อง${escapeHtml(st.nickname)}`
+    : `👤 น้อง${escapeHtml(st.nickname)} (${escapeHtml(st.full_name)})`;
+}
+
 // เรียกทุกครั้งที่พิมพ์ในช่องค้นหา หรือเปลี่ยนตัวเลือกเรียงลำดับ
 function onCourseFilterChange() {
   searchQuery = document.getElementById('courseSearchInput').value.trim().toLowerCase();
@@ -107,31 +114,61 @@ function renderBell() {
 }
 
 // แจ้งเตือนจุดแดงเมื่อติวเตอร์ส่งข้อความใหม่ที่ผู้ปกครองยังไม่ได้อ่าน
-// (เรียกจาก parent-firebase-init.js หลังจาก Firebase พร้อมใช้งานแล้วเท่านั้น)
-function initNotificationListener() {
-  db.collection('comments').where('sender_role', '==', 'tutor').where('readByParent', '==', false).onSnapshot(snapshot => {
-    parentNotifications = {};
-    unreadByStudent = {};
-    snapshot.docs.forEach(doc => {
-      const data = doc.data();
-      const sid = data.student_id;
-      parentNotifications[sid] = true;
-      const secs = data.createdAt?.seconds || 0;
-      const u = unreadByStudent[sid] || (unreadByStudent[sid] = { count: 0, message: '', seconds: -1 });
-      u.count++;
-      if (secs >= u.seconds) { u.seconds = secs; u.message = data.message || ''; }   // เก็บข้อความล่าสุดไว้โชว์
+// ดึงเฉพาะข้อความของนักเรียนที่ผู้ปกครองคนนี้เข้าถึงได้ (ตามรหัสที่กรอก) เท่านั้น
+let unsubNotif = null;
+let notifKey = '';
+function refreshNotificationListener() {
+  const ids = isPortfolioMode() ? [] : allStudents.map(s => s.id).sort().slice(0, 30);   // โหมดผลงานไม่ดึงข้อความแชทเลย   // Firestore 'in' รับได้สูงสุด 30 ค่า
+  const key = ids.join(',');
+  if (key === notifKey) return;
+  notifKey = key;
+  if (unsubNotif) { unsubNotif(); unsubNotif = null; }
+  parentNotifications = {};
+  unreadByStudent = {};
+  if (ids.length === 0) { renderCourseCards(currentFilterGrade); renderBell(); return; }
+  unsubNotif = db.collection('comments')
+    .where('student_id', 'in', ids)
+    .where('sender_role', '==', 'tutor')
+    .where('readByParent', '==', false)
+    .onSnapshot(snapshot => {
+      parentNotifications = {};
+      unreadByStudent = {};
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        const sid = data.student_id;
+        parentNotifications[sid] = true;
+        const secs = data.createdAt?.seconds || 0;
+        const u = unreadByStudent[sid] || (unreadByStudent[sid] = { count: 0, message: '', seconds: -1 });
+        u.count++;
+        if (secs >= u.seconds) { u.seconds = secs; u.message = data.message || ''; }   // เก็บข้อความล่าสุดไว้โชว์
+      });
+      renderCourseCards(currentFilterGrade);
+      renderBell();
     });
-    renderCourseCards(currentFilterGrade);
-    renderBell();
+}
+
+// codes ว่าง = โหมดผลงาน (ดึงนักเรียนทั้งหมด แสดงเฉพาะชื่อเล่น) / มีรหัส = โหมดผู้ปกครอง (ดึงเฉพาะนักเรียนที่รหัสตรง)
+let unsubStudents = null;
+function initStudentsListener(codes) {
+  if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+  const hasCodes = codes && codes.length > 0;
+  const ref = hasCodes ? db.collection('students').where('parent_access_code', 'in', codes.slice(0, 30)) : db.collection('students');
+  unsubStudents = ref.onSnapshot(snapshot => {
+    allStudents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    allStudents.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));   // เพิ่มล่าสุดก่อน
+    refreshNotificationListener();
+    renderCourseCards(currentFilterGrade); renderHistoryTable(); renderBell();
+    if (typeof onParentStudentsLoaded === 'function') onParentStudentsLoaded(allStudents);
   });
 }
 
-function initStudentsListener() {
-  db.collection('students').onSnapshot(snapshot => {
-    allStudents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-    allStudents.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));   // เพิ่มล่าสุดก่อน
-    renderCourseCards(currentFilterGrade); renderHistoryTable(); renderBell();
-  });
+// ล้างข้อมูลทั้งหมดบนหน้าจอเมื่อออกจากระบบ
+function resetStudentsState() {
+  if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+  if (unsubNotif) { unsubNotif(); unsubNotif = null; }
+  notifKey = '';
+  allStudents = []; parentNotifications = {}; unreadByStudent = {}; currentStudentId = null;
+  renderCourseCards('ทั้งหมด'); renderHistoryTable(); renderBell();
 }
 
 function filterByGrade(grade) {
@@ -160,7 +197,7 @@ function studentRowHtml(st, hasNotif) {
     <div class="course-row" onclick="openDetailView('${st.id}')">
       <div class="row-main">
         <div class="row-title">${escapeHtml(st.course_title || 'คอร์สเรียนทั่วไป')}${hasNotif}</div>
-        <div class="row-sub">👤 น้อง${escapeHtml(st.nickname)} (${escapeHtml(st.full_name)})</div>
+        <div class="row-sub">${nameLine(st)}</div>
       </div>
       <span class="row-grade">ชั้น: ${escapeHtml(st.grade_level || '-')}</span>
       <span class="row-go">ดูรายละเอียด ➜</span>
@@ -177,7 +214,7 @@ function renderCourseCards(grade = 'ทั้งหมด') {
 
   // ค้นหา: ชื่อเล่น / ชื่อ-นามสกุล / ชื่อคอร์ส / ระดับชั้น
   const matches = (...vals) => vals.some(v => v && String(v).toLowerCase().includes(searchQuery));
-  if (searchQuery) filteredStudents = filteredStudents.filter(st => matches(st.nickname, st.full_name, st.course_title, st.grade_level));
+  if (searchQuery) filteredStudents = filteredStudents.filter(st => matches(st.nickname, isPortfolioMode() ? '' : st.full_name, st.course_title, st.grade_level));
 
   // เรียงลำดับ (ค่าเริ่มต้น 'newest' คือเรียงตามที่ดึงมาแล้ว = เพิ่มล่าสุดก่อน)
   filteredStudents = [...filteredStudents];
@@ -210,7 +247,7 @@ function renderCourseCards(grade = 'ทั้งหมด') {
     return `
     <div class="course-card" onclick="openDetailView('${st.id}')">
       <div class="course-title">${escapeHtml(st.course_title || 'คอร์สเรียนทั่วไป')}${hasNotif}</div>
-      <div style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px;">👤 น้อง${escapeHtml(st.nickname)} (${escapeHtml(st.full_name)})</div>
+      <div style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px;">${nameLine(st)}</div>
       <div style="font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #f1f5f9;">
         <span style="background: #f1f5f9; padding: 4px 8px; border-radius: 6px;">ชั้น: ${escapeHtml(st.grade_level || '-')}</span>
         <span style="color: var(--primary); font-weight: 600;">ดูรายละเอียด ➜</span>
@@ -223,9 +260,10 @@ function renderCourseCards(grade = 'ทั้งหมด') {
 function renderHistoryTable() {
   const tbody = document.getElementById('historyTableBody');
   if (allStudents.length === 0) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px;">ไม่มีข้อมูล</td></tr>'; return; }
+  const portfolio = isPortfolioMode();
   tbody.innerHTML = allStudents.map(st => `
     <tr onclick="openDetailView('${st.id}')">
-      <td>${st.full_name}</td><td>น้อง${st.nickname}</td><td>${st.grade_level || '-'}</td><td>${st.course_title || 'ทั่วไป'}</td>
+      <td>${portfolio ? '—' : escapeHtml(st.full_name)}</td><td>น้อง${escapeHtml(st.nickname)}</td><td>${escapeHtml(st.grade_level || '-')}</td><td>${escapeHtml(st.course_title || 'ทั่วไป')}</td>
     </tr>`).join('');
 }
 
@@ -235,15 +273,17 @@ function openDetailView(id) {
   const st = allStudents.find(s => s.id === id);
   if (!st) return;
   document.getElementById('stAvatar').innerText = st.nickname.charAt(0);
-  document.getElementById('stFullName').innerText = `${st.full_name} (น้อง${st.nickname})`;
+  document.getElementById('stFullName').innerText = isPortfolioMode() ? `น้อง${st.nickname}` : `${st.full_name} (น้อง${st.nickname})`;
   document.getElementById('stGrade').innerText = st.grade_level || '-';
   document.getElementById('stCourse').innerText = st.course_title || 'ทั่วไป';
   switchView('detailView');
-  document.getElementById('chatTitleLabel').innerHTML = '💬 พูดคุยกับคุณครู';
+  document.getElementById('chatTitleLabel').innerHTML = '💬 ข้อความทั่วไปถึงคุณครู';
 
   if (unsubTopics) unsubTopics();
   if (unsubSessions) unsubSessions();
   if (unsubComments) unsubComments();
   expandedTopics = new Set();
+  openSessionChats = new Set();
+  allComments = [];
   loadProgress(); loadChat();
 }

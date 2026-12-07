@@ -55,7 +55,7 @@ function renderTopicList() {
                 <button class="action-link" onclick="editSessionName('${s.session_id}', '${s.title}')">✏️</button>
                 <button class="action-link delete" onclick="deleteSession('${s.session_id}')">🗑️</button>
               </div>
-              ${noteHtml}${filesHtml}
+              ${noteHtml}${filesHtml}${sessionChatHtml(s)}
             </div>
           </div>
           <div><button class="btn btn-outline" style="font-size: 0.8rem; padding: 6px 12px;" onclick="openUpdateModal('${s.session_id}')">📝 อัปเดตผล</button></div>
@@ -69,6 +69,7 @@ function renderTopicList() {
             <span style="transition:0.2s; display:inline-block; transform: rotate(${isOpen ? '90deg' : '0deg'});">▶</span>
             <b style="font-size: 1rem;">📁 ${t.title}</b>
             <span class="tag" style="margin:0;">${doneCount}/${sessions.length} บทเรียน</span>
+            <span class="sess-chat-badge unread" id="topicBadge-${t.topic_id}" style="display:none;"></span>
           </div>
           <div style="display:flex; gap:4px;" onclick="event.stopPropagation();">
             <button class="btn btn-outline" style="font-size:0.78rem; padding:5px 10px;" onclick="addSessionPrompt('${t.topic_id}')">+ เพิ่มบทเรียนย่อย</button>
@@ -79,6 +80,7 @@ function renderTopicList() {
         ${isOpen ? `<div style="padding: 4px 16px;">${sessionsHtml}</div>` : ''}
       </div>`;
   }).join('');
+  if (typeof renderAllSessionChats === 'function') renderAllSessionChats();
 }
 
 async function addTopicPrompt() {
@@ -91,8 +93,10 @@ async function editTopicName(topicId, oldTitle) { const title = prompt('แก�
 async function deleteTopic(topicId) {
   if (!confirm('ยืนยันลบหัวข้อหลักนี้? บทเรียนย่อยทั้งหมดข้างในจะถูกลบไปด้วย')) return;
   const sessSnap = await db.collection('topicSessions').where('topic_id', '==', topicId).get();
+  const chatSnap = await db.collection('comments').where('topic_id', '==', topicId).get();
   const batch = db.batch();
   sessSnap.forEach(d => batch.delete(d.ref));
+  chatSnap.forEach(d => batch.delete(d.ref));
   batch.delete(db.collection('topics').doc(topicId));
   await batch.commit();
 }
@@ -105,7 +109,14 @@ async function addSessionPrompt(topicId) {
   expandedTopics.add(topicId);
 }
 async function editSessionName(sessionId, oldTitle) { const title = prompt('แก้ไขชื่อบทเรียนย่อย:', oldTitle); if (!title || title === oldTitle) return; await db.collection('topicSessions').doc(sessionId).update({ title }); }
-async function deleteSession(sessionId) { if (!confirm('ยืนยันลบบทเรียนย่อยนี้?')) return; await db.collection('topicSessions').doc(sessionId).delete(); }
+async function deleteSession(sessionId) {
+  if (!confirm('ยืนยันลบบทเรียนย่อยนี้? ข้อความแชทของบทนี้จะถูกลบไปด้วย')) return;
+  const chatSnap = await db.collection('comments').where('session_id', '==', sessionId).get();
+  const batch = db.batch();
+  chatSnap.forEach(d => batch.delete(d.ref));
+  batch.delete(db.collection('topicSessions').doc(sessionId));
+  await batch.commit();
+}
 async function changeSessionStatus(sessionId, newStatus) { await db.collection('topicSessions').doc(sessionId).update({ status: newStatus }); }
 
 function openUpdateModal(sessionId) {
